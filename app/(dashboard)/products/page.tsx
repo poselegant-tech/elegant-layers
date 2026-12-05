@@ -10,6 +10,8 @@ import { ToggleStatusMenuItem } from "@/components/products/toggle-status-menu-i
 import { DeleteProductMenuItem } from "@/components/products/delete-product-menu-item";
 import { deleteProduct } from "@/app/(dashboard)/products/actions";
 
+import { getProductUnitCosts } from "@/lib/product-costing";
+import { formatRs } from "@/lib/cake-order-cost";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,6 +47,12 @@ export default async function ProductsPage({
     orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }],
   });
 
+  // Estimated cost of one unit of each product. This whole page is owners only.
+  const unitCosts = await getProductUnitCosts(products.map((p) => p.id));
+  const rows = products.map((p) => ({
+    ...p,
+    cost: unitCosts.get(p.id) ?? null,
+  }));
   return (
     <div className="space-y-6 px-6">
       <Card className="p-4">
@@ -98,6 +106,13 @@ export default async function ProductsPage({
               <TableHead className="px-4 py-2.5 font-medium">Name</TableHead>
               <TableHead className="px-4 py-2.5 font-medium">Category</TableHead>
               <TableHead className="px-4 py-2.5 font-medium">Price</TableHead>
+              <TableHead
+                className="px-4 py-2.5 font-medium"
+                title="An estimate from the average of the last 3 purchases of each ingredient"
+              >
+                Est. cost
+              </TableHead>
+              <TableHead className="px-4 py-2.5 font-medium">Margin</TableHead>
               <TableHead className="px-4 py-2.5 font-medium">Stock</TableHead>
               <TableHead className="px-4 py-2.5 font-medium">Status</TableHead>
               <TableHead className="px-4 py-2.5 text-right font-medium">Actions</TableHead>
@@ -105,14 +120,49 @@ export default async function ProductsPage({
           </TableHeader>
 
           <TableBody className="divide-y divide-border bg-muted/20">
-            {products.map((p) => (
+            {rows.map((p) => (
               <TableRow key={p.id}>
                 <TableCell className="font-medium">{p.sku}</TableCell>
                 <TableCell className="text-muted-foreground">{p.name}</TableCell>
                 <TableCell className="text-muted-foreground">{p.category.name}</TableCell>
+
                 <TableCell>
                   Rs.{" "}
                   {Number(p.sellingPrice).toLocaleString("en-US")}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {p.cost === null ? "No cost yet" : formatRs(p.cost)}
+                  {p.cost !== null && p.cost > Number(p.sellingPrice) && (
+                    <span className="block text-xs text-destructive">
+                      Cost is above the price. Check purchase prices and units.
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {p.cost === null ? (
+                    <span className="text-muted-foreground">—</span>
+                  ) : (
+                    <span
+                      className={
+                        Number(p.sellingPrice) - p.cost < 0
+                          ? "text-destructive"
+                          : undefined
+                      }
+                    >
+                      {formatRs(Number(p.sellingPrice) - p.cost)}{" "}
+                      <span className="text-xs text-muted-foreground">
+                        (
+                        {Number(p.sellingPrice) > 0
+                          ? `${Math.round(
+                            ((Number(p.sellingPrice) - p.cost) /
+                              Number(p.sellingPrice)) *
+                            100
+                          )}%`
+                          : "—"}
+                        )
+                      </span>
+                    </span>
+                  )}
                 </TableCell>
 
                 <TableCell>
@@ -185,7 +235,7 @@ export default async function ProductsPage({
 
             {products.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                   {categoryId
                     ? "No products in this category."
                     : "No products yet. Add your first one to get started."}

@@ -11,7 +11,7 @@ import { WASTE_REASON_OPTIONS } from "@/lib/validations/inventory-waste";
 import { SetAdvanceOutcomeButton } from "@/components/cake-orders/set-advance-outcome-button";
 import { AddOrderIngredientsDialog } from "@/components/cake-orders/add-order-ingredients-dialog";
 import { ICING_CATEGORY_NAME } from "@/lib/cake-order-icing";
-
+import { getCakeOrderCost, formatRs } from "@/lib/cake-order-cost";
 import {
     Card,
     CardContent,
@@ -86,6 +86,19 @@ export default async function CakeOrderDetailPage({
                 include: { ingredient: true, product: true },
                 orderBy: { createdAt: "asc" },
             });
+    // Estimated cost of what was used (owners only).
+    const orderCost =
+        user.role === "ADMIN" && ingredientsUsed.length > 0
+            ? await getCakeOrderCost(
+                ingredientsUsed.map((txn) => ({
+                    id: txn.id,
+                    ingredientId: txn.ingredientId,
+                    productId: txn.productId,
+                    quantity: txn.quantity.abs().toNumber(),
+                })),
+                order.weight
+            )
+            : null;
     // Icing (category "Icing") that can be taken from stock when a Pending
     // order is started.
     const icings =
@@ -467,7 +480,7 @@ export default async function CakeOrderDetailPage({
 
                                 {ingredientsUsed.length > 0 ? (
                                     <>
-                                        <ul className="space-y-2 text-sm">
+                                        {/* <ul className="space-y-2 text-sm">    
                                             {ingredientsUsed.map((txn) => (
                                                 <li
                                                     key={txn.id}
@@ -499,7 +512,91 @@ export default async function CakeOrderDetailPage({
                                                     </span>
                                                 </li>
                                             ))}
+                                        </ul> */}
+                                        <ul className="space-y-2 text-sm">
+                                            {ingredientsUsed.map((txn) => {
+                                                const lineCost = orderCost?.lines.get(txn.id);
+                                                return (
+                                                    <li
+                                                        key={txn.id}
+                                                        className="flex items-center justify-between gap-4"
+                                                    >
+                                                        <span className="text-muted-foreground">
+                                                            {txn.ingredient?.name ?? txn.product?.name}
+                                                            {txn.product && (
+                                                                <span className="ml-1 text-xs">(Icing)</span>
+                                                            )}
+                                                            {txn.note?.startsWith("Added after start:") && (
+                                                                <>
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="ml-2 text-muted-foreground"
+                                                                    >
+                                                                        Added later
+                                                                    </Badge>
+                                                                    <span className="mt-0.5 block text-xs font-normal">
+                                                                        {formatDateTime(txn.createdAt)}. {txn.note}
+                                                                    </span>
+                                                                </>
+                                                            )}
+                                                        </span>
+                                                        <span className="flex items-baseline gap-4">
+                                                            <span>
+                                                                {txn.quantity.abs().toString()}{" "}
+                                                                {UNIT_LABELS[(txn.ingredient ?? txn.product)?.unit ?? ""] ??
+                                                                    (txn.ingredient ?? txn.product)?.unit}
+                                                            </span>
+                                                            {orderCost && (
+                                                                <span className="w-28 text-right text-xs tabular-nums text-muted-foreground">
+                                                                    {lineCost !== null && lineCost !== undefined
+                                                                        ? formatRs(lineCost)
+                                                                        : "No price yet"}
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                    </li>
+                                                );
+                                            })}
                                         </ul>
+                                        {orderCost && (
+                                            <div className="mt-4 space-y-1 border-t pt-3 text-sm">
+                                                <div className="flex justify-between gap-4 font-medium">
+                                                    <span>Estimated cost of ingredients</span>
+                                                    <span className="tabular-nums">
+                                                        {orderCost.total !== null
+                                                            ? formatRs(orderCost.total)
+                                                            : "No cost yet"}
+                                                    </span>
+                                                </div>
+                                                {orderCost.total === null && (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {orderCost.unpricedCount} item
+                                                        {orderCost.unpricedCount === 1 ? " has" : "s have"} no
+                                                        price yet, so no total can be given. Prices come from
+                                                        recorded purchases.
+                                                    </p>
+                                                )}
+                                                {orderCost.perHundredGrams !== null && (
+                                                    <div className="flex justify-between gap-4 text-muted-foreground">
+                                                        <span>Per 100 g of cake ({order.weight})</span>
+                                                        <span className="tabular-nums">
+                                                            {formatRs(orderCost.perHundredGrams)}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                {orderCost.total !== null &&
+                                                    orderCost.perHundredGrams === null && (
+                                                        <p className="text-xs text-muted-foreground">
+                                                            Write the cake weight like &quot;2 kg&quot; or
+                                                            &quot;500 g&quot; to see the cost per 100 g.
+                                                        </p>
+                                                    )}
+                                                <p className="text-xs text-muted-foreground">
+                                                    An estimate from the average of the last 3 purchases of each
+                                                    item. It does not change income or profit.
+                                                </p>
+                                            </div>
+                                        )}
                                         <p className="mt-3 text-xs text-muted-foreground">
                                             Taken off stock on{" "}
                                             {formatDateTime(ingredientsUsed[0].createdAt)}.

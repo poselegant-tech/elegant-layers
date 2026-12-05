@@ -398,7 +398,7 @@ export function PurchaseForm({
                                     </TableHead>
 
                                     <TableHead className="w-32 px-4 py-2.5 font-medium">
-                                        Unit Cost
+                                        Price per unit
                                     </TableHead>
 
                                     <TableHead className="w-28 px-4 py-2.5 font-medium">
@@ -482,7 +482,7 @@ export function PurchaseForm({
                                                     type="number"
                                                     step="0.01"
                                                     min="0.01"
-                                                    placeholder="0.00"
+                                                    placeholder={`per ${row.unit}`}
                                                     value={
                                                         row.unitCost
                                                     }
@@ -538,6 +538,12 @@ export function PurchaseForm({
                                 )}
                             </TableBody>
                         </Table>
+                        <p className="border-t px-4 py-3 text-xs text-muted-foreground">
+                            Enter the price for <strong>one</strong> unit shown in
+                            the Unit column. Example: if tea is stocked in G and you
+                            bought a 1 kg pack for Rs. 1,200, enter 1000 as the
+                            quantity and 1.20 as the price per G.
+                        </p>
                     </div>
 
                     {/* Total */}
