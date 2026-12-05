@@ -117,7 +117,7 @@ async function main() {
     }
 
     const cakePiecesCat = await getCategory("Cake Pieces");
-    const cakeSlicesCat = await getCategory("Cake Slices");
+    const cakeSlicesCat = await getCategory("Cake Pieces");
     const teaCat = await getCategory("Tea");
     const coffeeCat = await getCategory("Coffee");
     const softDrinksCat = await getCategory("Soft Drinks");
