@@ -6,6 +6,7 @@ export const REPORT_VIEWS = [
     { value: "summary", label: "Profit summary" },
     { value: "daily", label: "Daily income" },
     { value: "products", label: "Sales by product" },
+    { value: "cake-orders", label: "Cake orders" },
     { value: "waste", label: "Waste" },
 ] as const;
 
@@ -31,7 +32,11 @@ export function ReportTabs({
             {REPORT_VIEWS.map((v) => (
                 <Link
                     key={v.value}
-                    href={`/reports?view=${v.value}&from=${from}&to=${to}`}
+                    href={
+                        v.value === "cake-orders"
+                            ? "/reports?view=cake-orders"
+                            : `/reports?view=${v.value}&from=${from}&to=${to}`
+                    }
                     className={cn(
                         "rounded-md px-3 py-1.5 text-sm font-medium",
                         active === v.value

@@ -6,6 +6,8 @@ import { DailyIncomeTable } from "@/components/reports/daily-income-table";
 import { ProductSalesTable } from "@/components/reports/product-sales-table";
 import { WasteTable } from "@/components/reports/waste-table";
 import { DiscardedCakesTable } from "@/components/reports/discarded-cakes-table";
+import { CakeOrdersReport } from "@/components/reports/cake-orders-report";
+import { colomboToday } from "@/lib/format";
 import {
   ReportTabs,
   parseReportView,
@@ -15,6 +17,13 @@ import {
   Card,
 } from "@/components/ui/card";
 
+
+/** Last day of the current Colombo month as "YYYY-MM-DD". */
+function colomboMonthEnd() {
+  const [y, m] = colomboToday().split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${y}-${String(m).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
+}
 export default async function ReportsPage({
   searchParams,
 }: {
@@ -24,7 +33,12 @@ export default async function ReportsPage({
   const { view: rawView, from, to } = await searchParams;
 
   const view = parseReportView(rawView);
-  const period = resolvePeriod(from, to);
+  // The Cake orders report is grouped by pickup date, so by default it covers
+  // the whole current month (including cakes due later), not just up to today.
+  const period = resolvePeriod(
+    from,
+    view === "cake-orders" && !to ? colomboMonthEnd() : to
+  );
 
   return (
     <div className="space-y-6 px-6">
@@ -48,6 +62,21 @@ export default async function ReportsPage({
       {view === "summary" && <ProfitSummary period={period} />}
       {view === "daily" && <DailyIncomeTable period={period} />}
       {view === "products" && <ProductSalesTable period={period} />}
+      {view === "cake-orders" && (
+        <div className="space-y-8">
+          <CakeOrdersReport period={period} />
+
+          <div className="space-y-2">
+            <h2 className="text-xl font-semibold">Wastage</h2>
+            <p className="text-sm text-muted-foreground">
+              Stock waste and discarded cakes for the same period, by the date
+              they were recorded.
+            </p>
+          </div>
+          <WasteTable period={period} />
+          <DiscardedCakesTable period={period} />
+        </div>
+      )}
       {view === "waste" && (
         <div className="space-y-8">
           <WasteTable period={period} />
