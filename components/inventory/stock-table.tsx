@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getIngredientUnitCosts } from "@/lib/costing";
+import { getProductUnitCosts } from "@/lib/product-costing";
+import { formatRs } from "@/lib/cake-order-cost";
 import { Badge } from "@/components/ui/badge";
 import {
     Table,
@@ -25,6 +28,8 @@ type StockRow = {
     current: number;
     minimum: number;
     unit: string;
+    /** Estimated cost of one unit; null when there is no cost yet. */
+    unitCost: number | null;
     status: StockStatus;
     inactive: boolean;
 };
@@ -67,6 +72,11 @@ export async function StockTable({ filters }: { filters: StockFilters }) {
         })
         : [];
 
+    // Estimated cost of one unit of each item (owners only page).
+    const [ingredientCosts, productCosts] = await Promise.all([
+        getIngredientUnitCosts(ingredients.map((i) => i.id)),
+        getProductUnitCosts(products.map((p) => p.id)),
+    ]);
     const allRows: StockRow[] = [
         ...ingredients.map((i): StockRow => {
             const current = i.currentStock.toNumber();
@@ -80,6 +90,7 @@ export async function StockTable({ filters }: { filters: StockFilters }) {
                 current,
                 minimum,
                 unit: i.unit,
+                unitCost: ingredientCosts.get(i.id)?.unitCost ?? null,
                 status: getStatus(current, minimum),
             };
         }),
@@ -95,6 +106,7 @@ export async function StockTable({ filters }: { filters: StockFilters }) {
                 current,
                 minimum,
                 unit: p.unit,
+                unitCost: productCosts.get(p.id) ?? null,
                 status: getStatus(current, minimum),
             };
         }),
@@ -121,6 +133,12 @@ export async function StockTable({ filters }: { filters: StockFilters }) {
                             <TableHead className="px-4 py-2.5 font-medium">Type</TableHead>
                             <TableHead className="px-4 py-2.5 font-medium">Category</TableHead>
                             <TableHead className="px-4 py-2.5 font-medium">Current Stock</TableHead>
+                            <TableHead
+                                className="px-4 py-2.5 font-medium"
+                                title="An estimate for one unit, from the average of the last 3 purchases"
+                            >
+                                Est. cost
+                            </TableHead>
                             <TableHead className="px-4 py-2.5 font-medium">Minimum</TableHead>
                             <TableHead className="px-4 py-2.5 font-medium">Status</TableHead>
                         </TableRow>
@@ -150,6 +168,16 @@ export async function StockTable({ filters }: { filters: StockFilters }) {
                                     {r.current}<span className="text-xs"> {r.unit}</span>
                                 </TableCell>
                                 <TableCell className="px-4 py-2.5 text-muted-foreground">
+                                    {r.unitCost == null || !Number.isFinite(r.unitCost) ? (
+                                        "No price yet"
+                                    ) : (
+                                        <>
+                                            {formatRs(r.unitCost)}
+                                            <span className="text-xs"> / {r.unit}</span>
+                                        </>
+                                    )}
+                                </TableCell>
+                                <TableCell className="px-4 py-2.5 text-muted-foreground">
                                     {r.minimum} <span className="text-xs">{r.unit}</span>
                                 </TableCell>
                                 <TableCell className="px-4 py-2.5">
@@ -175,7 +203,7 @@ export async function StockTable({ filters }: { filters: StockFilters }) {
                         {rows.length === 0 && (
                             <TableRow>
                                 <TableCell
-                                    colSpan={6}
+                                    colSpan={7}
                                     className="px-4 py-10 text-center text-muted-foreground"
                                 >
                                     No items found.
