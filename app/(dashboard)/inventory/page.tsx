@@ -79,6 +79,13 @@ export default async function InventoryPage({
             <Button
               variant="outline"
               nativeButton={false}
+              render={<Link href="/inventory/usage/new" />}
+            >
+              Record Usage
+            </Button>
+            <Button
+              variant="outline"
+              nativeButton={false}
               render={<Link href="/inventory/waste/new" />}
             >
               Record Waste

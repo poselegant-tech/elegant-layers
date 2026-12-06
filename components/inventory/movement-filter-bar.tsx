@@ -20,6 +20,7 @@ const TYPE_OPTIONS = [
     { value: "PRODUCTION_IN", label: "Production (made)" },
     { value: "PRODUCTION_OUT_POS", label: "Production (POS)" },
     { value: "PRODUCTION_OUT_ORDER", label: "Production (Orders)" },
+    { value: "INTERNAL_USE", label: "Internal use" },
     { value: "SALE", label: "Sale" },
     { value: "SALE_VOID", label: "Sale void" },
     { value: "WASTE", label: "Waste" },

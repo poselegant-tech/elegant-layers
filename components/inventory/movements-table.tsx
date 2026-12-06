@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { TablePagination } from "@/components/layout/table-pagination";
 import { PAGE_SIZE, clampPage, parsePage } from "@/lib/pagination";
 import { WASTE_REASON_OPTIONS } from "@/lib/validations/inventory-waste";
+import { getIngredientUnitCosts } from "@/lib/costing";
+import { formatRs } from "@/lib/cake-order-cost";
 import {
     Table,
     TableBody,
@@ -55,6 +57,10 @@ function buildWhere({
             where.type = "PRODUCTION_OUT";
             where.referenceType = "CAKE_ORDER";
             break;
+        case "INTERNAL_USE":
+            where.type = "PRODUCTION_OUT";
+            where.referenceType = "INTERNAL_USE";
+            break;
         case "SALE_VOID":
             where.type = "SALE";
             where.referenceType = "SALE_VOID";
@@ -89,6 +95,7 @@ function typeLabel(type: string, referenceType: string | null) {
         case "PRODUCTION_IN":
             return "Production (made)";
         case "PRODUCTION_OUT":
+            if (referenceType === "INTERNAL_USE") return "Internal use";
             return referenceType === "CAKE_ORDER"
                 ? "Production (Orders)"
                 : "Production (POS)";
@@ -153,6 +160,16 @@ export async function MovementsTable({
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
     });
+    // Estimated cost of stock used inside the shop (owners only page).
+    const usageIngredientIds = [
+        ...new Set(
+            movements
+                .filter((m) => m.referenceType === "INTERNAL_USE")
+                .map((m) => m.ingredientId)
+                .filter((id) => id !== null)
+        ),
+    ];
+    const usageCosts = await getIngredientUnitCosts(usageIngredientIds);
     return (
         <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
@@ -178,6 +195,10 @@ export async function MovementsTable({
                             const item = txn.ingredient ?? txn.product;
                             const quantity = txn.quantity.toNumber();
                             const source = getSource(txn);
+                            const usageCost =
+                                txn.referenceType === "INTERNAL_USE" && txn.ingredientId
+                                    ? (usageCosts.get(txn.ingredientId)?.unitCost ?? null)
+                                    : null;
 
                             return (
                                 <TableRow key={txn.id}>
@@ -221,7 +242,22 @@ export async function MovementsTable({
                                                 {source.label}
                                             </Link>
                                         ) : (
-                                            <span className="text-muted-foreground">—</span>
+                                            txn.referenceType === "INTERNAL_USE" ? (
+                                                <span className="text-muted-foreground">
+                                                    {txn.note || "Internal use"}
+                                                    <span className="block text-xs">
+                                                        {usageCost !== null
+                                                            ? `Est. cost ${formatRs(
+                                                                Math.round(
+                                                                    Math.abs(quantity) * usageCost * 100
+                                                                ) / 100
+                                                            )}`
+                                                            : "No price yet"}
+                                                    </span>
+                                                </span>
+                                            ) : (
+                                                <span className="text-muted-foreground">—</span>
+                                            )
                                         )}
                                     </TableCell>
 
